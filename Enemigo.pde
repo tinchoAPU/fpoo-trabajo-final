@@ -2,9 +2,11 @@ class Enemigo extends Entidad {
   float velocidadPatrulla = 100.0;
   float danio = 20.0;
   int direccion = -1;
+  PImage sprite;
 
-  Enemigo(float x, float y) {
-    super(x, y, 30, 30);
+  Enemigo(float x, float y, PImage sprite) {
+    super(x, y, 30, 30); // Hitbox de 30x30 intacto
+    this.sprite = sprite;
     velX = velocidadPatrulla * direccion;
   }
   
@@ -40,10 +42,27 @@ class Enemigo extends Entidad {
   }
 
   void dibujar(float camX) {
-    fill(255, 100, 0);
-    rect(x - camX, y, ancho, alto);
-    
-    fill(255);
-    rect(x - camX + (direccion == 1 ? 20 : 5), y + 5, 5, 5); 
+    if (sprite != null) {
+      pushMatrix();
+      // Centrado horizontalmente en el hitbox y apoyado en la base (y + alto)
+      float centroX = (x - camX) + (ancho / 2.0);
+      float centroY = (y + alto) - (sprite.height / 2.0);
+      
+      translate(centroX, centroY);
+      // Si tu PNG original mira hacia la derecha, usa scale(direccion, 1).
+      // Si mira hacia la izquierda por defecto, usa scale(-direccion, 1).
+      scale(direccion, 1); 
+      imageMode(CENTER);
+      image(sprite, 0, 0);
+      imageMode(CORNER);
+      popMatrix();
+    } else {
+      // Respaldo visual si la imagen aún no existe o falló la carga
+      fill(255, 100, 0);
+      rect(x - camX, y, ancho, alto);
+      
+      fill(255);
+      rect(x - camX + (direccion == 1 ? 20 : 5), y + 5, 5, 5); 
+    }
   }
 }

@@ -14,14 +14,20 @@ class Jugador extends Entidad {
   float temporizadorDisparo = 0.0;
   
   Item armaEquipada = null;
+
+  // --- VARIABLES DE ANIMACIÓN ---
+  int frameActual = 0;
+  float tiempoAnimacion = 0.0;
+  float velocidadAnimacion = 0.08; // Cambia de cuadro cada 0.08 segundos (~12 FPS)
+  String estadoAnimacion = "QUIETO";
+  boolean atacando = false;
   
   Jugador(float x, float y) {
-    super(x, y, 40, 40);
+    super(x, y, 24, 40); // Hitbox intacto de 40x40
     this.bateria = 100.0;
   }
 
   void actualizar(float dt, NivelTilemap mapa, float camX) {
-    
     temporizadorDisparo += dt;
     
     if (movIzquierda) {
@@ -33,7 +39,6 @@ class Jugador extends Entidad {
     } else {
       velX = 0;
     }
-    
 
     x += velX * dt;
 
@@ -49,7 +54,6 @@ class Jugador extends Entidad {
       x = (int)(x / mapa.tamTile) * mapa.tamTile + mapa.tamTile;
       velX = 0;
     }
-  
 
     velY += gravedad * dt;
     y += velY * dt;
@@ -57,7 +61,7 @@ class Jugador extends Entidad {
     enSuelo = false;
     
     if (mapa.tocandoLava(x + ancho/2, y + alto)) {
-        bateria = 0;
+      bateria = 0;
     }
     
     if (velY > 0) { 
@@ -74,6 +78,56 @@ class Jugador extends Entidad {
     }
 
     bateria -= consumoBateria * dt;
+    actualizarAnimacion(dt);
+  }
+
+  void actualizarAnimacion(float dt) {
+    // 1. Determinar qué animación corresponde según prioridad
+    String nuevoEstado;
+    if (atacando) {
+      nuevoEstado = "ATACAR";
+    } else if (!enSuelo) {
+      nuevoEstado = "SALTAR";
+    } else if (velX != 0) {
+      nuevoEstado = "CORRER";
+    } else {
+      nuevoEstado = "QUIETO";
+    }
+
+    // Si cambió de acción, reiniciar al cuadro 0
+    if (!nuevoEstado.equals(estadoAnimacion)) {
+      estadoAnimacion = nuevoEstado;
+      frameActual = 0;
+      tiempoAnimacion = 0.0;
+    }
+
+    // 2. Avanzar el reloj de animación usando dt
+    PImage[] secuenciaActual = obtenerSecuenciaActual();
+    if (secuenciaActual != null && secuenciaActual.length > 0) {
+      tiempoAnimacion += dt;
+      if (tiempoAnimacion >= velocidadAnimacion) {
+        tiempoAnimacion = 0.0;
+        frameActual++;
+        
+        if (frameActual >= secuenciaActual.length) {
+          if (atacando) {
+            atacando = false; // Terminó el ciclo de disparo
+            frameActual = 0;
+          } else if (estadoAnimacion.equals("SALTAR")) {
+            frameActual = secuenciaActual.length - 1; // Mantiene el último frame en el aire
+          } else {
+            frameActual = 0; // Bucle continuo para QUIETO y CORRER
+          }
+        }
+      }
+    }
+  }
+
+  PImage[] obtenerSecuenciaActual() {
+    if (estadoAnimacion.equals("ATACAR") && framesRobotAtacar != null) return framesRobotAtacar;
+    if (estadoAnimacion.equals("SALTAR") && framesRobotSaltar != null) return framesRobotSaltar;
+    if (estadoAnimacion.equals("CORRER") && framesRobotCorrer != null) return framesRobotCorrer;
+    return framesRobotQuieto;
   }
 
   void saltar() {
@@ -84,10 +138,29 @@ class Jugador extends Entidad {
   }
 
   void dibujar(float camX) {
-        
-    fill(0, 255, 0);
-    rect(x - camX, y, ancho, alto);
+    PImage[] secuencia = obtenerSecuenciaActual();
     
+    if (secuencia != null && secuencia.length > 0 && secuencia[frameActual] != null) {
+      PImage sprite = secuencia[frameActual];
+      
+      pushMatrix();
+      
+      float centroX = (x - camX) + (ancho / 2.0);
+      float centroY = (y + alto) - (sprite.height / 2.0) + 13;
+      
+      translate(centroX, centroY);
+      scale(direccionMirando, 1); // 1 = derecha, -1 = espejado a la izquierda
+      imageMode(CENTER);
+      image(sprite, 0, 0);
+      imageMode(CORNER); // Restaurar modo por defecto para el tilemap e ítems
+      popMatrix();
+    } else {
+      // Respaldo: si falta alguna imagen, dibuja el rectángulo original
+      fill(0, 255, 0);
+      rect(x - camX, y, ancho, alto);
+    }
+    
+    // Barra de batería flotante sobre el jugador
     fill(255, 0, 0);
     rect(x - camX, y - 15, ancho, 5);
     fill(0, 255, 255);
@@ -95,18 +168,18 @@ class Jugador extends Entidad {
   }
   
   void disparar() {
-    
     if (armaEquipada != null && temporizadorDisparo >= tiempoEntreDisparos) {
-      
       float origenX = x + (ancho / 2);
       float origenY = y + (alto / 2);
       
       listaProyectiles.add(new Proyectil(origenX, origenY, direccionMirando));
-      temporizadorDisparo = 0.0; 
+      temporizadorDisparo = 0.0;
+      atacando = true;
+      frameActual = 0;
     }
   }
   
   void recibirDanio(float cantidad) {
-      this.bateria -= cantidad;
+    this.bateria -= cantidad;
   }
 }

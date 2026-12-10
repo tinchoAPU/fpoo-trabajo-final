@@ -4,6 +4,8 @@ SoundFile sonidoBateria;
 SoundFile sonidoPerderVida;
 SoundFile musicaFondo;
 
+PImage imgEnemigoBasico;
+
 
 // --- VARIABLES GLOBALES ---
 final int ESTADO_PRESENTACION = 0;
@@ -49,15 +51,46 @@ HudManager hudManager;
 // Entidades: 4 = Enemigo, 5 = Bláster, 6 = Batería, 8 = Baliza Victoria
 int[][] disenoNivel1;
 
+// --- ARREGLOS DE SPRITES DEL JUGADOR (junto a framesBateria) ---
+PImage[] framesRobotQuieto;
+PImage[] framesRobotCorrer;
+PImage[] framesRobotSaltar;
+PImage[] framesRobotAtacar;
+
+// En setup(), debajo de la carga de framesBateria:
+void cargarSpritesRobot() {
+  // Ajusta la cantidad de frames según los archivos que tengas en data/
+  framesRobotQuieto = cargarSecuencia("robot_idle", 7);   // ej. robot_quieto0000.png .. 0003.png
+  framesRobotCorrer = cargarSecuencia("robot_correr", 7);   // ej. robot_correr0000.png .. 0005.png
+  framesRobotSaltar = cargarSecuencia("robot_saltar", 1);   // ej. robot_saltar0000.png .. 0003.png
+  framesRobotAtacar = cargarSecuencia("robot_atacar2", 7);  // estos sí se ven exactos en tu captura (0000..0005)
+}
+
+PImage[] cargarSecuencia(String prefijo, int cantidad) {
+  PImage[] secuencia = new PImage[cantidad];
+  for (int i = 0; i < cantidad; i++) {
+    PImage img = loadImage(prefijo + nf(i, 4) + ".png");
+    if (img != null) {
+      img.resize(66, 66); // Redimensiona de 500x500 a 56x56 una sola vez
+    }
+    secuencia[i] = img;
+  }
+  return secuencia;
+}
+
 void setup() {
   size(800, 600);
   textAlign(CENTER, CENTER);
   textSize(32);
   
+  cargarSpritesRobot();
+  
   CsvManager csvManager = new CsvManager();
   parallaxDrawer = new ParallaxDrawer();
   stateDrawer = new StateDrawer();
   hudManager = new HudManager();
+  
+  //PImage sheetBateria = loadImage("Battery.png");
   
   PImage sheetBateria = loadImage("Battery.png");
   framesBateria = new PImage[cantFramesBateria];
@@ -73,6 +106,13 @@ void setup() {
   
   
   disenoNivel1 = csvManager.cargarMapaCSV("nivel1.csv");
+  
+  
+  imgEnemigoBasico = loadImage("robot_enemy.png");
+  if (imgEnemigoBasico != null) {
+    imgEnemigoBasico.resize(36, 36); // Ajusta según el margen transparente de tu PNG
+  }
+  
   
   sonidoBateria = new SoundFile(this, "bateria.wav");
   sonidoPerderVida = new SoundFile(this, "dead.wav");
@@ -110,7 +150,7 @@ void cargarEntidades() {
       float posX = col * nivelActual.tamTile;
       float posY = fila * nivelActual.tamTile;
       
-      if (nivelActual.mapa[fila][col] == 4) listaEnemigos.add(new Enemigo(posX, posY));
+      if (nivelActual.mapa[fila][col] == 4) listaEnemigos.add(new Enemigo(posX, posY, imgEnemigoBasico));
       else if (nivelActual.mapa[fila][col] == 5) listaItems.add(new Item(posX, posY, "BLASTER"));
       else if (nivelActual.mapa[fila][col] == 7) listaItems.add(new Item(posX, posY, "BATERIA"));
       else if (nivelActual.mapa[fila][col] == 8) listaItems.add(new Item(posX, posY, "BALIZA"));
